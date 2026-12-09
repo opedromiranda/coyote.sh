@@ -80,3 +80,14 @@ func (r *Registry) Count(accountID int64) int {
 	defer r.mu.RUnlock()
 	return r.perAccount[accountID]
 }
+
+// All returns the live tunnels, in no particular order.
+func (r *Registry) All() []*Tunnel {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]*Tunnel, 0, len(r.tunnels))
+	for _, t := range r.tunnels {
+		out = append(out, t)
+	}
+	return out
+}
