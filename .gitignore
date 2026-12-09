@@ -33,3 +33,7 @@ mise.local.toml
 
 # Engine library build output
 engine/build/
+
+# Xcode
+xcuserdata/
+*.xcuserstate
