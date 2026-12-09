@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>coyote · tunnel not found</title>
+<meta name="theme-color" content="#F6F1CE">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+  /* Brand tokens, matching web/index.html and the interstitial page */
+  :root{
+    --paper:#F6F1CE; --paper2:#EFE8BC; --ink:#241B33; --muted:#6E6579;
+    --plum:#3F2D4E; --teal:#008FB0; --term:#17122A; --line:rgba(36,27,51,.12);
+  }
+  *{box-sizing:border-box}
+  html{overflow-x:hidden}
+  body{
+    margin:0; min-height:100vh; display:grid; place-items:center; padding:24px;
+    font-family:'Outfit',ui-sans-serif,system-ui,sans-serif; color:var(--ink);
+    background:var(--paper); -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  }
+
+  .glow{position:fixed; inset:0; z-index:-1; pointer-events:none; overflow:hidden}
+  .glow::before{content:""; position:absolute; left:50%; top:-14rem; width:52rem; height:36rem;
+    transform:translateX(-50%); border-radius:9999px; filter:blur(80px);
+    background:radial-gradient(closest-side, rgba(0,143,176,.28), rgba(0,143,176,0) 70%)}
+  .glow::after{content:""; position:absolute; left:60%; top:2rem; width:26rem; height:26rem;
+    border-radius:9999px; filter:blur(80px);
+    background:radial-gradient(closest-side, rgba(63,45,78,.16), rgba(63,45,78,0) 70%)}
+
+  .grain{position:fixed; inset:0; z-index:50; pointer-events:none; opacity:.05; mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+  @keyframes rise{from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:none}}
+  .card{width:100%; max-width:520px; background:rgba(255,255,255,.55); backdrop-filter:blur(8px);
+    border:1px solid var(--line); border-radius:22px; padding:44px 40px;
+    box-shadow:0 24px 60px rgba(63,45,78,.14);
+    opacity:0; animation:rise .7s cubic-bezier(.2,.7,.2,1) forwards}
+
+  .brand{display:flex; align-items:center; gap:10px; font-weight:700; font-size:18px; letter-spacing:-.01em}
+  .brand .logo{width:28px; height:28px; object-fit:contain; display:block}
+  .grad{background-image:linear-gradient(100deg, var(--teal) 0%, var(--plum) 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent}
+
+  .badge{display:inline-flex; align-items:center; gap:7px; margin:28px 0 18px; padding:6px 13px;
+    border-radius:9999px; background:rgba(63,45,78,.08); color:var(--plum);
+    font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.12em}
+  .badge .dot{width:7px; height:7px; border-radius:9999px; background:var(--plum); opacity:.55; flex:none}
+
+  h1{margin:0 0 14px; font-size:26px; font-weight:800; line-height:1.15; letter-spacing:-.02em}
+  p{margin:0 0 16px; color:#4a4256; line-height:1.6; font-size:15.5px}
+  p strong{color:var(--ink); font-weight:600}
+
+  .host{display:block; margin:22px 0; padding:13px 15px; border-radius:12px;
+    background:rgba(0,143,176,.10); border:1px solid rgba(0,143,176,.20); color:var(--teal);
+    font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,monospace; font-size:14px; word-break:break-all}
+
+  .reasons{margin:4px 0 24px; padding:0; list-style:none}
+  .reasons li{position:relative; padding:10px 0 10px 20px; font-size:14px; color:var(--muted);
+    line-height:1.5; border-top:1px solid var(--line)}
+  .reasons li:first-child{border-top:none}
+  .reasons li::before{content:""; position:absolute; left:2px; top:17px; width:5px; height:5px;
+    border-radius:9999px; background:var(--muted); opacity:.6}
+
+  .divider{border:none; border-top:1px solid var(--line); margin:4px 0 22px}
+
+  .owner-label{display:block; font-size:12.5px; font-weight:600; color:var(--ink); letter-spacing:.01em;
+    margin-bottom:10px}
+
+  .term{background:var(--term); border-radius:14px; padding:16px 17px;
+    font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,monospace; font-size:13.5px;
+    color:rgba(255,255,255,.92); line-height:1.6; overflow-x:auto; white-space:pre-wrap; word-break:break-word}
+  .term .dollar{color:var(--teal); font-weight:600; margin-right:2px}
+
+  .fine{margin-top:26px; font-size:12.5px; color:var(--muted); text-align:center; line-height:1.5}
+  .fine a{color:var(--plum); font-weight:600; text-decoration:none}
+  .fine a:hover{text-decoration:underline}
+
+  @media (max-width: 420px){
+    .card{padding:32px 24px}
+    .host{word-break:break-word}
+    .term{white-space:pre-wrap}
+  }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="grain"></div>
+  <main class="card">
+    <div class="brand">
+      <img class="logo" alt="" width="28" height="28" src="data:image/png;base64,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">
+      <span class="grad">coyote</span>
+    </div>
+
+    <span class="badge"><span class="dot"></span>No tunnel here</span>
+
+    <h1>Nothing is running at this address</h1>
+    <p>There's no coyote tunnel connected to this URL right now. Tunnels only exist while the developer's Mac is running <strong>Coyote</strong>.</p>
+
+    <code class="host">{{.Host}}</code>
+
+    <ul class="reasons">
+      <li>The tunnel was stopped, or Coyote was quit</li>
+      <li>The developer's Mac went to sleep or lost its connection</li>
+      <li>There's a typo in the link</li>
+    </ul>
+
+    <hr class="divider">
+
+    <span class="owner-label">Is this your tunnel?</span>
+    <p>Open Coyote on your Mac and start <strong>{{.Subdomain}}</strong> again.</p>
+
+    <p class="fine">Tunnels are temporary and run via <a href="https://coyote.sh">coyote.sh</a>.</p>
+  </main>
+</body>
+</html>
