@@ -1,0 +1,49 @@
+# Tools, environment and tasks for the Coyote repo.
+# First time: `mise trust && mise install`. List tasks: `mise tasks`.
+# Machine-specific overrides go in mise.local.toml (keep it out of git).
+
+[tools]
+go = "1.27"
+# Migrations, as in the old control plane.
+"go:github.com/pressly/goose/v3/cmd/goose" = "latest"
+
+[env]
+# Local Postgres from server/docker-compose.yml.
+COYOTE_DB_DSN = "postgres://coyote:coyote@localhost:5432/coyote?sslmode=disable"
+GOOSE_DRIVER = "postgres"
+GOOSE_DBSTRING = "{{env.COYOTE_DB_DSN}}"
+GOOSE_MIGRATION_DIR = "{{config_root}}/server/migrations"
+
+[tasks."db:up"]
+description = "Start local Postgres"
+run = "docker compose -f server/docker-compose.yml up -d"
+
+[tasks."db:down"]
+description = "Stop local Postgres (data is kept)"
+run = "docker compose -f server/docker-compose.yml down"
+
+[tasks."db:migrate"]
+description = "Apply pending migrations"
+depends = ["db:up"]
+run = "goose up"
+
+[tasks."db:rollback"]
+description = "Roll back the last migration"
+run = "goose down"
+
+[tasks."db:new"]
+description = "Create a migration: mise run db:new <name>"
+run = "goose -s create {{arg(name='name')}} sql"
+
+[tasks.server]
+description = "Run the server against local Postgres"
+depends = ["db:migrate"]
+run = "go run ./server/cmd/coyote-server"
+
+[tasks.test]
+description = "Test every module in the workspace"
+run = "go test ./protocol/... ./server/..."
+
+[tasks.build]
+description = "Build the server into ./bin"
+run = "go build -o bin/coyote-server ./server/cmd/coyote-server"
