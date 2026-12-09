@@ -142,7 +142,7 @@ func appTx(mut func(m map[string]any)) map[string]any {
 	m := map[string]any{
 		"bundleId":             testBundle,
 		"appTransactionId":     "705000000000001",
-		"environment":          "Sandbox",
+		"receiptType":          "Sandbox",
 		"originalPurchaseDate": int64(1796800000000),
 		"signedDate":           int64(1796837000000),
 	}
@@ -173,7 +173,7 @@ func TestAppTransaction(t *testing.T) {
 	}{
 		{name: "valid", jws: valid, ok: true},
 		{name: "wrong bundle", jws: good.sign(t, appTx(func(m map[string]any) { m["bundleId"] = "eu.freakcloud.coyote" }))},
-		{name: "environment not accepted", jws: good.sign(t, appTx(func(m map[string]any) { m["environment"] = "Xcode" }))},
+		{name: "environment not accepted", jws: good.sign(t, appTx(func(m map[string]any) { m["receiptType"] = "Xcode" }))},
 		{name: "missing appTransactionId", jws: good.sign(t, appTx(func(m map[string]any) { delete(m, "appTransactionId") }))},
 		{name: "payload changed after signing", jws: tampered},
 		{name: "untrusted root", jws: stranger.sign(t, appTx(nil))},
@@ -259,7 +259,7 @@ func TestNewVerifierParsesEmbeddedRoot(t *testing.T) {
 	}
 	// A record from our fake chain must not pass against the real Apple root.
 	c := newChain(t, chainOpts{})
-	if _, err := v.AppTransaction(c.sign(t, appTx(func(m map[string]any) { m["environment"] = "Production" }))); !errors.Is(err, ErrInvalid) {
+	if _, err := v.AppTransaction(c.sign(t, appTx(func(m map[string]any) { m["receiptType"] = "Production" }))); !errors.Is(err, ErrInvalid) {
 		t.Errorf("fake chain accepted by real root: %v", err)
 	}
 }

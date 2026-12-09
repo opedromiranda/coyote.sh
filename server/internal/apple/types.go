@@ -18,7 +18,7 @@ const (
 type AppTransaction struct {
 	BundleID         string      `json:"bundleId"`
 	AppTransactionID string      `json:"appTransactionId"` // stable per Apple Account for this app
-	Environment      Environment `json:"environment"`
+	Environment      Environment `json:"receiptType"`      // Apple names it receiptType in app records
 	OriginalPurchase Millis      `json:"originalPurchaseDate"`
 	Signed           Millis      `json:"signedDate"`
 }
