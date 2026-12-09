@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	coyote.sh/protocol v0.0.0
+	github.com/hashicorp/yamux v0.1.2
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/pressly/goose/v3 v3.30.2
 )
