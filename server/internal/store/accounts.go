@@ -39,3 +39,18 @@ func (s *Store) UpsertAccount(ctx context.Context, environment, appTransactionID
 		returning `+accountCols,
 		environment, appTransactionID))
 }
+
+// Ban suspends the account. Its sessions stop working and it can't start
+// new ones. It returns ErrNotFound if there is no such account.
+func (s *Store) Ban(ctx context.Context, accountID int64, reason string) error {
+	tag, err := s.db.Exec(ctx,
+		`update accounts set banned_at = now(), ban_reason = $2 where id = $1`,
+		accountID, reason)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

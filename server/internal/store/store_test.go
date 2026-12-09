@@ -1,64 +1,16 @@
-package store
+package store_test
 
 import (
-	"context"
-	"crypto/rand"
 	"errors"
-	"os"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"coyote.sh/server/internal/store"
+	"coyote.sh/server/internal/storetest"
 )
 
-// testStore gives each test its own freshly migrated database, created on
-// the server in COYOTE_DB_DSN and dropped afterwards. Tests skip when the
-// variable is unset; `mise run test` sets it and starts Postgres.
-func testStore(t *testing.T) *Store {
-	t.Helper()
-	dsn := os.Getenv("COYOTE_DB_DSN")
-	if dsn == "" {
-		t.Skip("COYOTE_DB_DSN not set")
-	}
-	ctx := t.Context()
-
-	admin, err := pgx.Connect(ctx, dsn)
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	name := "coyote_test_" + strings.ToLower(rand.Text()[:12])
-	if _, err := admin.Exec(ctx, "create database "+name); err != nil {
-		t.Fatalf("create database: %v", err)
-	}
-	t.Cleanup(func() {
-		ctx := context.Background()
-		if _, err := admin.Exec(ctx, "drop database "+name+" with (force)"); err != nil {
-			t.Errorf("drop database: %v", err)
-		}
-		admin.Close(ctx)
-	})
-
-	cfg, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.ConnConfig.Database = name
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close) // runs before the drop: cleanups are last-in, first-out
-
-	if err := Migrate(ctx, pool); err != nil {
-		t.Fatal(err)
-	}
-	return New(pool)
-}
-
-func newAccount(t *testing.T, s *Store, appTxID string) Account {
+func newAccount(t *testing.T, s *store.Store, appTxID string) store.Account {
 	t.Helper()
 	a, err := s.UpsertAccount(t.Context(), "Sandbox", appTxID)
 	if err != nil {
@@ -68,7 +20,7 @@ func newAccount(t *testing.T, s *Store, appTxID string) Account {
 }
 
 func TestUpsertAccount(t *testing.T) {
-	s := testStore(t)
+	s := storetest.New(t)
 	ctx := t.Context()
 
 	first := newAccount(t, s, "705-1")
@@ -87,10 +39,21 @@ func TestUpsertAccount(t *testing.T) {
 	if first.BannedAt != nil || first.BanReason != "" {
 		t.Errorf("new account is banned: %v %q", first.BannedAt, first.BanReason)
 	}
+
+	if err := s.Ban(ctx, first.ID, "phishing"); err != nil {
+		t.Fatal(err)
+	}
+	banned := newAccount(t, s, "705-1")
+	if banned.BannedAt == nil || banned.BanReason != "phishing" {
+		t.Errorf("after Ban: BannedAt %v, reason %q", banned.BannedAt, banned.BanReason)
+	}
+	if err := s.Ban(ctx, 999999, "x"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("unknown account: want ErrNotFound, got %v", err)
+	}
 }
 
 func TestSessions(t *testing.T) {
-	s := testStore(t)
+	s := storetest.New(t)
 	ctx := t.Context()
 	a := newAccount(t, s, "705-1")
 	now := time.Now()
@@ -104,11 +67,11 @@ func TestSessions(t *testing.T) {
 	if err != nil || got.ID != a.ID {
 		t.Fatalf("valid token: got account %d, err %v", got.ID, err)
 	}
-	if _, err := s.SessionAccount(ctx, "not-a-token", now); !errors.Is(err, ErrNotFound) {
-		t.Errorf("unknown token: want ErrNotFound, got %v", err)
+	if _, err := s.SessionAccount(ctx, "not-a-token", now); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("unknown token: want store.ErrNotFound, got %v", err)
 	}
-	if _, err := s.SessionAccount(ctx, token, now.Add(2*time.Hour)); !errors.Is(err, ErrNotFound) {
-		t.Errorf("expired token: want ErrNotFound, got %v", err)
+	if _, err := s.SessionAccount(ctx, token, now.Add(2*time.Hour)); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("expired token: want store.ErrNotFound, got %v", err)
 	}
 
 	if _, err := s.CreateSession(ctx, a.ID, now.Add(-time.Minute)); err != nil {
@@ -124,16 +87,16 @@ func TestSessions(t *testing.T) {
 }
 
 func TestSubscriptions(t *testing.T) {
-	s := testStore(t)
+	s := storetest.New(t)
 	ctx := t.Context()
 	a := newAccount(t, s, "705-1")
 	now := time.Now().Truncate(time.Microsecond) // Postgres keeps microseconds
 
-	if _, err := s.ActiveSubscription(ctx, a.ID, now); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("no subscription yet: want ErrNotFound, got %v", err)
+	if _, err := s.ActiveSubscription(ctx, a.ID, now); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("no subscription yet: want store.ErrNotFound, got %v", err)
 	}
 
-	sub := Subscription{
+	sub := store.Subscription{
 		OriginalTransactionID: "2000-1",
 		AccountID:             a.ID,
 		ProductID:             "CoyotePro",
@@ -160,8 +123,8 @@ func TestSubscriptions(t *testing.T) {
 		t.Errorf("stale record changed it: expires %v, product %q", got.ExpiresAt, got.ProductID)
 	}
 
-	if _, err := s.ActiveSubscription(ctx, a.ID, sub.ExpiresAt); !errors.Is(err, ErrNotFound) {
-		t.Errorf("at expiry: want ErrNotFound, got %v", err)
+	if _, err := s.ActiveSubscription(ctx, a.ID, sub.ExpiresAt); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("at expiry: want store.ErrNotFound, got %v", err)
 	}
 
 	revoked := sub
@@ -173,13 +136,13 @@ func TestSubscriptions(t *testing.T) {
 	if err := s.SaveSubscription(ctx, sub); err != nil { // a later record without revocation
 		t.Fatal(err)
 	}
-	if _, err := s.ActiveSubscription(ctx, a.ID, now); !errors.Is(err, ErrNotFound) {
-		t.Errorf("revoked: want ErrNotFound, got %v", err)
+	if _, err := s.ActiveSubscription(ctx, a.ID, now); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("revoked: want store.ErrNotFound, got %v", err)
 	}
 }
 
 func TestReservations(t *testing.T) {
-	s := testStore(t)
+	s := storetest.New(t)
 	ctx := t.Context()
 	a := newAccount(t, s, "705-1")
 	b := newAccount(t, s, "705-2")
@@ -189,11 +152,11 @@ func TestReservations(t *testing.T) {
 			t.Fatalf("reserve %s: %v", sub, err)
 		}
 	}
-	if _, err := s.Reserve(ctx, a.ID, "gamma", 2); !errors.Is(err, ErrLimit) {
-		t.Errorf("over limit: want ErrLimit, got %v", err)
+	if _, err := s.Reserve(ctx, a.ID, "gamma", 2); !errors.Is(err, store.ErrLimit) {
+		t.Errorf("over limit: want store.ErrLimit, got %v", err)
 	}
-	if _, err := s.Reserve(ctx, b.ID, "alpha", 2); !errors.Is(err, ErrTaken) {
-		t.Errorf("someone else's: want ErrTaken, got %v", err)
+	if _, err := s.Reserve(ctx, b.ID, "alpha", 2); !errors.Is(err, store.ErrTaken) {
+		t.Errorf("someone else's: want store.ErrTaken, got %v", err)
 	}
 
 	list, err := s.Reservations(ctx, a.ID)
@@ -204,14 +167,14 @@ func TestReservations(t *testing.T) {
 		t.Errorf("ReservationOwner(beta) = %d, %v", owner, err)
 	}
 
-	if err := s.Release(ctx, b.ID, "alpha"); !errors.Is(err, ErrNotFound) {
-		t.Errorf("releasing someone else's: want ErrNotFound, got %v", err)
+	if err := s.Release(ctx, b.ID, "alpha"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("releasing someone else's: want store.ErrNotFound, got %v", err)
 	}
 	if err := s.Release(ctx, a.ID, "alpha"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ReservationOwner(ctx, "alpha"); !errors.Is(err, ErrNotFound) {
-		t.Errorf("released: want ErrNotFound, got %v", err)
+	if _, err := s.ReservationOwner(ctx, "alpha"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("released: want store.ErrNotFound, got %v", err)
 	}
 	if _, err := s.Reserve(ctx, b.ID, "alpha", 2); err != nil {
 		t.Errorf("released subdomain not reservable: %v", err)
@@ -223,7 +186,7 @@ func TestReservations(t *testing.T) {
 }
 
 func TestReserveConcurrentRespectsLimit(t *testing.T) {
-	s := testStore(t)
+	s := storetest.New(t)
 	ctx := t.Context()
 	a := newAccount(t, s, "705-1")
 
@@ -244,7 +207,7 @@ func TestReserveConcurrentRespectsLimit(t *testing.T) {
 		switch {
 		case err == nil:
 			ok++
-		case !errors.Is(err, ErrLimit):
+		case !errors.Is(err, store.ErrLimit):
 			t.Errorf("unexpected error: %v", err)
 		}
 	}
