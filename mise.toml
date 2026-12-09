@@ -37,7 +37,7 @@ run = "goose -s create {{arg(name='name')}} sql"
 
 [tasks.server]
 description = "Run the server against local Postgres"
-depends = ["db:migrate"]
+depends = ["db:up"] # the server applies migrations itself
 run = "go run ./server/cmd/coyote-server"
 
 [tasks.test]
