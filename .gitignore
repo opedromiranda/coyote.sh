@@ -30,3 +30,6 @@ bin/
 
 # Machine-specific mise overrides
 mise.local.toml
+
+# Engine library build output
+engine/build/

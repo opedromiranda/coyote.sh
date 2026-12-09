@@ -43,8 +43,12 @@ run = "go run ./server/cmd/coyote-server"
 [tasks.test]
 description = "Test every module in the workspace"
 depends = ["db:up"]
-run = "go test ./protocol/... ./server/..."
+run = "go test ./protocol/... ./server/... ./engine/..."
 
 [tasks.build]
 description = "Build the server into ./bin"
 run = "go build -o bin/coyote-server ./server/cmd/coyote-server"
+
+[tasks."engine:lib"]
+description = "Build the engine as a universal static library for the Mac app"
+run = "engine/build-libcoyote.sh"
