@@ -1,11 +1,13 @@
 package account
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"testing"
 	"time"
 
+	"coyote.sh/protocol"
 	"coyote.sh/server/internal/apple"
 	"coyote.sh/server/internal/store"
 	"coyote.sh/server/internal/storetest"
@@ -68,5 +70,14 @@ func subscribe(t *testing.T, s *Service, accountID int64, firstPurchased, expire
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// wantCode fails the test unless err is a *protocol.Error with that code.
+func wantCode(t *testing.T, err error, code string) {
+	t.Helper()
+	var pe *protocol.Error
+	if !errors.As(err, &pe) || pe.Code != code {
+		t.Fatalf("want %s error, got %v", code, err)
 	}
 }
