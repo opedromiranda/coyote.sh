@@ -42,6 +42,7 @@ run = "go run ./server/cmd/coyote-server"
 
 [tasks.test]
 description = "Test every module in the workspace"
+depends = ["db:up"]
 run = "go test ./protocol/... ./server/..."
 
 [tasks.build]
