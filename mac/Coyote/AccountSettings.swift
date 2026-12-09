@@ -1,14 +1,13 @@
 //
-//  ContentView.swift
+//  AccountSettings.swift
 //  Coyote
 //
-//  Temporary: shows the account so sign-in and purchases can be tried.
-//  The real window comes with the tunnel UI.
+//  The Account tab of Settings: plan, limits, upgrade and restore.
 //
 
 import SwiftUI
 
-struct ContentView: View {
+struct AccountSettings: View {
     @Environment(AppModel.self) private var model
     @State private var showingPro = false
 
@@ -52,7 +51,8 @@ struct ContentView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(minWidth: 420, minHeight: 360)
+        .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
         .sheet(isPresented: $showingPro) {
             ProView()
         }

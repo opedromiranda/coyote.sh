@@ -14,11 +14,42 @@ struct CoyoteApp: App {
     @State private var model: AppModel? = AppModel.isHostingTests ? nil : AppModel()
 
     var body: some Scene {
-        WindowGroup {
+        Window("Coyote", id: "main") {
             if let model {
-                ContentView()
+                MainWindow()
                     .environment(model)
+                    .environment(model.tunnels)
+                    .tint(Brand.action)
             }
+        }
+        .defaultSize(width: 980, height: 640)
+        .commands { TunnelCommands() }
+
+        Settings {
+            if let model {
+                AccountSettings()
+                    .environment(model)
+                    .environment(model.tunnels)
+                    .tint(Brand.action)
+            }
+        }
+    }
+}
+
+struct TunnelCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("New Tunnel…") {
+                openWindow(id: "main")
+                NSApp.activate()
+                // Let a freshly opened window subscribe before asking it for the sheet.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    NotificationCenter.default.post(name: .coyoteNewTunnel, object: nil)
+                }
+            }
+            .keyboardShortcut("n")
         }
     }
 }

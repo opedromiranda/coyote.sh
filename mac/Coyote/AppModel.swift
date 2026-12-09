@@ -11,6 +11,7 @@ import StoreKit
 @Observable
 final class AppModel {
     let engine: Engine
+    let tunnels: TunnelStore
 
     /// The plan and limits from the last sign-in. Kept when a later
     /// refresh fails, so a network blip doesn't drop the user to Free.
@@ -23,6 +24,7 @@ final class AppModel {
 
     init(server: URL = AppModel.server) {
         engine = Engine(server: server)
+        tunnels = TunnelStore(engine: engine)
 
         // Purchases made elsewhere (another Mac, Family Sharing), renewals,
         // refunds and Ask to Buy approvals arrive here, for as long as the
@@ -87,8 +89,10 @@ final class AppModel {
             return
         }
         do {
-            account = try await engine.startSession(appTransaction: records.appTransaction, transactions: records.transactions)
+            let account = try await engine.startSession(appTransaction: records.appTransaction, transactions: records.transactions)
+            self.account = account
             problem = nil
+            await tunnels.signedIn(as: account)
         } catch {
             problem = error as? EngineError ?? .unavailable(error.localizedDescription)
         }
