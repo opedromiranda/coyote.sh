@@ -4,7 +4,15 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="$MONGODB_DIRECT_CONNECTION$" id="e3ce0e58-db8b-4a80-a9d7-3242b144b1bd" name="Changes" comment="" />
+    <list default="$MONGODB_DIRECT_CONNECTION$" id="e3ce0e58-db8b-4a80-a9d7-3242b144b1bd" name="Changes" comment="chore: create protocol and server modules in a go workspace">
+      <change afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/server/cmd/coyote-server/main.go" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/server/docker-compose.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/mise.toml" beforeDir="false" afterPath="$PROJECT_DIR$/mise.toml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/protocol/protocol.go" beforeDir="false" afterPath="$PROJECT_DIR$/protocol/protocol.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/server/go.mod" beforeDir="false" afterPath="$PROJECT_DIR$/server/go.mod" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="$MONGODB_DIRECT_CONNECTION$" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -135,12 +143,33 @@
       <workItem from="1796836608852" duration="39000" />
       <workItem from="1796836670803" duration="38000" />
       <workItem from="1796836724232" duration="82000" />
-      <workItem from="1796836825490" duration="401000" />
+      <workItem from="1796836825490" duration="695000" />
     </task>
+    <task id="LOCAL-00001" summary="chore: create protocol and server modules in a go workspace">
+      <option name="closed" value="$MONGODB_DIRECT_CONNECTION$" />
+      <created>1796837296160</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1796837296160</updated>
+    </task>
+    <task id="LOCAL-00002" summary="chore: create protocol and server modules in a go workspace">
+      <option name="closed" value="$MONGODB_DIRECT_CONNECTION$" />
+      <created>1796837327542</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1796837327542</updated>
+    </task>
+    <option name="localTasksCounter" value="3" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="chore: create protocol and server modules in a go workspace" />
+    <option name="LAST_COMMIT_MESSAGE" value="chore: create protocol and server modules in a go workspace" />
   </component>
   <component name="XSLT-Support.FileAssociations.UIState">
     <expand />

@@ -1,0 +1,24 @@
+# Local Postgres for coyote-server development.
+#   mise run db:up        (or: docker compose -f server/docker-compose.yml up -d --wait)
+# Data persists in the named volume; `docker compose down -v` wipes it.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: coyote
+      POSTGRES_PASSWORD: coyote
+      POSTGRES_DB: coyote
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U coyote -d coyote"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:

@@ -16,7 +16,7 @@ GOOSE_MIGRATION_DIR = "{{config_root}}/server/migrations"
 
 [tasks."db:up"]
 description = "Start local Postgres"
-run = "docker compose -f server/docker-compose.yml up -d"
+run = "docker compose -f server/docker-compose.yml up -d --wait"
 
 [tasks."db:down"]
 description = "Stop local Postgres (data is kept)"
