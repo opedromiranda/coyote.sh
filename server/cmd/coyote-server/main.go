@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"coyote.sh/server/internal/account"
 	"coyote.sh/server/internal/api"
 	"coyote.sh/server/internal/apple"
+	"coyote.sh/server/internal/edge"
 	"coyote.sh/server/internal/store"
 )
 
@@ -36,7 +38,16 @@ func main() {
 
 func run() error {
 	dsn := flag.String("db", os.Getenv("COYOTE_DB_DSN"), "Postgres connection string (env COYOTE_DB_DSN)")
-	listen := flag.String("listen", envOr("COYOTE_LISTEN", ":8080"), "address for the HTTP API (env COYOTE_LISTEN)")
+	listen := flag.String("listen", envOr("COYOTE_LISTEN", ":8080"),
+		"address for the API and the apps' tunnel connections (env COYOTE_LISTEN)")
+	publicListen := flag.String("public-listen", envOr("COYOTE_PUBLIC_LISTEN", ":8081"),
+		"address for visitors to tunnels (env COYOTE_PUBLIC_LISTEN)")
+	baseDomain := flag.String("base-domain", envOr("COYOTE_BASE_DOMAIN", "localhost"),
+		"tunnels are <name>.<base-domain> (env COYOTE_BASE_DOMAIN)")
+	publicScheme := flag.String("public-scheme", envOr("COYOTE_PUBLIC_SCHEME", "http"),
+		"scheme of tunnel URLs (env COYOTE_PUBLIC_SCHEME)")
+	publicPort := flag.String("public-port", envOr("COYOTE_PUBLIC_PORT", "8081"),
+		`port in tunnel URLs; "" for the scheme's default (env COYOTE_PUBLIC_PORT)`)
 	appleEnvs := flag.String("apple-envs", envOr("COYOTE_APPLE_ENVS", "Production,Sandbox"),
 		"App Store environments to accept, comma-separated (env COYOTE_APPLE_ENVS)")
 	flag.Parse()
@@ -78,41 +89,80 @@ func run() error {
 		return err
 	}
 	acct := account.New(st, verifier, account.DefaultConfig(), log)
+	tunnels := edge.New(edge.Config{
+		BaseDomain:   *baseDomain,
+		PublicScheme: *publicScheme,
+		PublicPort:   *publicPort,
+	}, acct, log)
 
-	// Listen before serving so a taken port fails here, not in a goroutine.
-	ln, err := net.Listen("tcp", *listen)
-	if err != nil {
-		return err
+	// The API server also takes the apps' tunnel connections, so an app
+	// needs only one address.
+	apiMux := http.NewServeMux()
+	apiMux.Handle(protocol.PathTunnel, tunnels.ControlHandler())
+	apiMux.Handle("/", api.New(acct, log))
+
+	servers := []*namedServer{
+		{name: "api", addr: *listen, srv: newServer(apiMux, log)},
+		{name: "public", addr: *publicListen, srv: newServer(tunnels.PublicHandler(), log)},
 	}
-	srv := &http.Server{
-		Handler: api.New(acct, log),
-		// Bodies are size-limited by the API. No ReadTimeout/WriteTimeout:
-		// the tunnel endpoint will hold long-lived connections on this server.
-		ReadHeaderTimeout: 5 * time.Second,
-		IdleTimeout:       2 * time.Minute,
-		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
+	// Listen on both before serving either, so a taken port fails here.
+	for _, s := range servers {
+		if s.ln, err = net.Listen("tcp", s.addr); err != nil {
+			return fmt.Errorf("%s: %w", s.name, err)
+		}
 	}
 
 	go cleanSessions(ctx, st, log)
 
-	errc := make(chan error, 1)
-	go func() { errc <- srv.Serve(ln) }()
-	log.Info("listening", "addr", ln.Addr().String(), "protocol", protocol.Version, "apple_envs", envs)
+	errc := make(chan error, len(servers))
+	for _, s := range servers {
+		go func() { errc <- fmt.Errorf("%s: %w", s.name, s.srv.Serve(s.ln)) }()
+		log.Info("listening", "server", s.name, "addr", s.ln.Addr().String())
+	}
+	log.Info("ready", "protocol", protocol.Version, "apple_envs", envs,
+		"tunnel_url", tunnels.URL("<name>"))
 
 	select {
 	case err := <-errc:
-		return fmt.Errorf("serve: %w", err)
+		return err
 	case <-ctx.Done():
 	}
 
 	log.Info("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("shutdown: %w", err)
+	// Let in-flight requests finish, then drop the tunnels, which
+	// Shutdown can't reach: their connections belong to the WebSocket.
+	var wg sync.WaitGroup
+	for _, s := range servers {
+		wg.Go(func() {
+			if err := s.srv.Shutdown(shutdownCtx); err != nil {
+				log.Warn("shutdown", "server", s.name, "err", err)
+			}
+		})
 	}
+	wg.Wait()
+	tunnels.Close()
 	log.Info("stopped")
 	return nil
+}
+
+type namedServer struct {
+	name string
+	addr string
+	srv  *http.Server
+	ln   net.Listener
+}
+
+func newServer(h http.Handler, log *slog.Logger) *http.Server {
+	return &http.Server{
+		Handler: h,
+		// Bodies are size-limited by the API. No ReadTimeout/WriteTimeout:
+		// tunnel connections and proxied requests can be long-lived.
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
+	}
 }
 
 // cleanSessions deletes expired sessions every hour until ctx ends.
@@ -149,8 +199,10 @@ func parseEnvs(s string) ([]apple.Environment, error) {
 	return envs, nil
 }
 
+// envOr returns the variable's value if it is set, even to "", so that
+// COYOTE_PUBLIC_PORT= can clear the default port in production.
 func envOr(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
+	if v, ok := os.LookupEnv(key); ok {
 		return v
 	}
 	return fallback
